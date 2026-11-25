@@ -1035,6 +1035,7 @@ FloatBarInvertColors = Renkleri Tersine Çevir
 FloatBarInvertColorsHelper = Parlak arka planlar için açık cam üzerinde koyu metne geçer.
 FloatBarClickThrough = Tıklamaları geçir
 FloatBarClickThroughHelper = Fare tıklamaları alttaki pencereye geçer — yalnızca katman modu.
+FloatBarResetPositionButton = Varsayılan yerine geri koy
 AppName = CodexBar
 SettingsWindowTitle = CodexBar Ayarları
 ErrorPrefix = Hata:

@@ -1035,6 +1035,7 @@ FloatBarInvertColors = Invert Colors
 FloatBarInvertColorsHelper = Switches to dark text on light glass for bright backgrounds.
 FloatBarClickThrough = Click-Through
 FloatBarClickThroughHelper = Mouse clicks pass through to the window underneath — pure overlay mode.
+FloatBarResetPositionButton = Put it back at its default spot
 AppName = CodexBar
 SettingsWindowTitle = CodexBar Settings
 ErrorPrefix = Error:

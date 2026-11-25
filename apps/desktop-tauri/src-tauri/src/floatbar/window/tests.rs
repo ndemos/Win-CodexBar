@@ -173,6 +173,32 @@ fn default_logical_origin_matches_first_open_policy() {
 }
 
 #[test]
+fn the_reset_puts_the_bar_where_a_first_open_does() {
+    let origin = PhysicalPosition::new(0, 0);
+    let full_hd = PhysicalSize::new(1_920, 1_080);
+    // The horizontal bar's 360 logical px, centered; 8 px from the top edge
+    // for Floating glass, 8 px above the bottom edge for Taskbar.
+    assert_eq!(
+        default_physical_origin(origin, full_hd, 1.0, "horizontal", "floating"),
+        PhysicalPosition::new(780, 8),
+    );
+    assert_eq!(
+        default_physical_origin(origin, full_hd, 1.0, "horizontal", "taskbar"),
+        PhysicalPosition::new(780, 1_036),
+    );
+    assert_eq!(
+        default_physical_origin(origin, full_hd, 1.0, "vertical", "floating"),
+        PhysicalPosition::new(920, 8),
+    );
+    // At 150 % the same logical spot, in physical px.
+    let scaled = PhysicalSize::new(2_880, 1_620);
+    assert_eq!(
+        default_physical_origin(origin, scaled, 1.5, "horizontal", "floating"),
+        PhysicalPosition::new(1_170, 12),
+    );
+}
+
+#[test]
 fn proof_placement_flag_follows_the_last_show() {
     set_proof_placement_applied(true);
     assert!(proof_placement_applied());

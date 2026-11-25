@@ -1035,6 +1035,7 @@ FloatBarInvertColors = 反轉顏色
 FloatBarInvertColorsHelper = 在明亮背景下切換為淺色玻璃上的深色文字。
 FloatBarClickThrough = 點擊穿透
 FloatBarClickThroughHelper = 滑鼠點擊穿透到下方的視窗——純疊加模式。
+FloatBarResetPositionButton = 放回預設位置
 AppName = CodexBar
 SettingsWindowTitle = CodexBar 設定
 ErrorPrefix = 錯誤：

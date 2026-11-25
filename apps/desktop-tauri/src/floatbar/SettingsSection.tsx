@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { Field, SettingSelect, SettingToggle, type SettingsControl } from "../components/FormControls";
 import { useDraftNumber } from "../hooks/useDraftNumber";
 import { useLocale } from "../hooks/useLocale";
+import { resetFloatBarPosition } from "./api";
 
 /**
  * Settings UI block for the floating capacity bar. Rendered as one row
@@ -125,6 +126,16 @@ export default function FloatBarSettingsSection({ settings, saving, set }: Setti
           description={t("FloatBarClickThroughHelper")}
           disabled={saving || !settings.floatBarEnabled}
         />
+        <div className="settings-group__row">
+          <button
+            type="button"
+            className="credential-btn"
+            disabled={saving}
+            onClick={() => void resetFloatBarPosition().catch(() => {})}
+          >
+            {t("FloatBarResetPositionButton")}
+          </button>
+        </div>
       </div>
     </section>
   );

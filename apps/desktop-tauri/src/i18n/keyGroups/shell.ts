@@ -113,6 +113,7 @@ export const SHELL_LOCALE_KEYS = [
   "FloatBarInvertColorsHelper",
   "FloatBarClickThrough",
   "FloatBarClickThroughHelper",
+  "FloatBarResetPositionButton",
 
   // Tauri desktop shell — About / app identity
   "AppName",

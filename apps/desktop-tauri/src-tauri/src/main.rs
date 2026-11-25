@@ -360,6 +360,7 @@ fn main() {
             tray_visibility::tray_visibility_status,
             tray_bridge::proof_activate_tray_item,
             floatbar::resize_float_bar,
+            floatbar::reset_float_bar_position,
         ])
         .setup(move |app| {
             if let Err(error) = codexbar::providers::claude::accounts::cleanup_abandoned_logins() {

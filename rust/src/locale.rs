@@ -1566,6 +1566,7 @@ locale_keys! {
     FloatBarInvertColorsHelper,
     FloatBarClickThrough,
     FloatBarClickThroughHelper,
+    FloatBarResetPositionButton,
 
     // Tauri desktop shell — About / app identity
     AppName,

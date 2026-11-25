@@ -291,6 +291,9 @@ pub fn show(app: &tauri::AppHandle, settings: &codexbar::settings::Settings) -> 
         .visible(false)
         .build()
         .map_err(|e| e.to_string())?;
+    // Remember a drag where Windows' move loop ends, whatever the button test
+    // says about its moves; once per window, gone with it.
+    super::move_loop::track_user_moves(&win);
 
     let proof_origin = crate::proof_harness::window_origin()
         .and_then(|_| win.available_monitors().ok())
@@ -457,6 +460,62 @@ pub(super) fn restore_user_placement<R: tauri::Runtime, M: WindowGeometry<R>>(wi
     let target =
         placement::with_tracker(|tracker| tracker.restore_target(layout, position, Instant::now()));
     target.is_some_and(|target| window.set_physical_position(target).is_ok())
+}
+
+/// Where a first open puts the bar on a monitor with these physical bounds:
+/// `default_logical_origin` for the orientation's initial size, in physical px.
+fn default_physical_origin(
+    monitor_position: PhysicalPosition<i32>,
+    monitor_size: PhysicalSize<u32>,
+    scale_factor: f64,
+    orientation: &str,
+    style: &str,
+) -> PhysicalPosition<i32> {
+    let scale = crate::window_positioner::safe_scale(scale_factor);
+    let (w, h) = initial_size(orientation);
+    let (x, y) = default_logical_origin(
+        monitor_position.x as f64 / scale,
+        monitor_position.y as f64 / scale,
+        monitor_size.width as f64 / scale,
+        monitor_size.height as f64 / scale,
+        w,
+        h,
+        style,
+    );
+    PhysicalPosition::new((x * scale).round() as i32, (y * scale).round() as i32)
+}
+
+/// Forget where the user put the bar and, when it is open, put it at the
+/// default spot its Style gives on the primary monitor, the spot a first open
+/// uses; that becomes the placement to keep (the Settings button).
+pub fn reset_position(
+    app: &tauri::AppHandle,
+    settings: &codexbar::settings::Settings,
+) -> Result<(), String> {
+    geometry_store::remove_entry(FLOATBAR_LABEL);
+    // Closed: the next open uses the default spot.
+    let Some(window) = app.get_webview_window(FLOATBAR_LABEL) else {
+        return Ok(());
+    };
+    let (Ok(Some(monitor)), Ok(monitors)) = (window.primary_monitor(), window.available_monitors())
+    else {
+        return Err("no monitor to put the float bar on".to_string());
+    };
+    let target = default_physical_origin(
+        *monitor.position(),
+        *monitor.size(),
+        monitor.scale_factor(),
+        &settings.float_bar_orientation,
+        &settings.float_bar_style,
+    );
+    // Recorded before the move, so the `Moved` it causes is the user's and
+    // is saved, and the poll keeps the bar there.
+    let layout = MonitorLayout::from_monitors(&monitors);
+    placement::with_tracker(|tracker| tracker.record_user(layout, target, Instant::now()));
+    window.set_position(target).map_err(|e| e.to_string())?;
+    apply_no_activate(&window);
+    apply_always_on_top(&window);
+    Ok(())
 }
 
 /// Subset of `tauri::WebviewWindow` / `tauri::Window` used by

@@ -1035,6 +1035,7 @@ FloatBarInvertColors = Інвертувати кольори
 FloatBarInvertColorsHelper = Темний текст на світлому склі для яскравого фону.
 FloatBarClickThrough = Пропускати клацання крізь панель
 FloatBarClickThroughHelper = Клацання миші проходять до вікна під панеллю – режим чистого накладання.
+FloatBarResetPositionButton = Повернути на місце за замовчуванням
 AppName = CodexBar
 SettingsWindowTitle = Налаштування CodexBar
 ErrorPrefix = Помилка:

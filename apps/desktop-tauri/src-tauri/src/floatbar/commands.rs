@@ -18,3 +18,11 @@ pub fn resize_float_bar(app: AppHandle, width: f64, height: f64) -> Result<(), S
     }
     Ok(())
 }
+
+/// Forget where the user dragged the float bar and put it back at its
+/// default spot (Settings > Menu, Floating Bar).
+#[tauri::command]
+pub fn reset_float_bar_position(app: AppHandle) -> Result<(), String> {
+    let settings = Settings::load();
+    floatbar_window::reset_position(&app, &settings)
+}

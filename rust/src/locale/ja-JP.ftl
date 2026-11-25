@@ -1038,6 +1038,7 @@ DevinOrganizationPlaceholder = org/acme
 ErrorPrefix = エラー：
 FloatBarClickThrough = クリック透過
 FloatBarClickThroughHelper = マウスクリックを背後のウィンドウへ通し、完全なオーバーレイとして動作します。
+FloatBarResetPositionButton = 既定の位置に戻す
 FloatBarInvertColors = 色を反転
 FloatBarInvertColorsHelper = 明るい背景向けに、明るいガラス上の暗い文字へ切り替えます。
 FloatBarOpacity = 不透明度

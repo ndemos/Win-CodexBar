@@ -1035,6 +1035,7 @@ FloatBarInvertColors = Инвертировать цвета
 FloatBarInvertColorsHelper = Переключение на темный текст на светлом стекле для получения яркого фона.
 FloatBarClickThrough = Пропускать клики
 FloatBarClickThroughHelper = Щелчки мыши передаются в окно внизу — чистый режим наложения.
+FloatBarResetPositionButton = Вернуть на место по умолчанию
 AppName = CodexBar
 SettingsWindowTitle = Настройки CodexBar
 ErrorPrefix = Ошибка:

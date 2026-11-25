@@ -12,6 +12,12 @@
 //! becomes the user placement. Any other move is a system relocation: it is
 //! never persisted, and once the monitor layout is back to the layout the user
 //! placed the bar on, and has been quiet for [`SETTLE`], the bar is moved back.
+//!
+//! The button test can miss a drag, for instance when "Show window contents
+//! while dragging" is off and the bar moves only once, at the release.
+//! Windows' own move loop is the second signal (`super::move_loop`): while it
+//! runs nothing is moved back, and where it leaves the bar is the user
+//! placement.
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -82,6 +88,8 @@ pub(super) struct PlacementTracker {
     last_move_at: Option<Instant>,
     last_user_move_at: Option<Instant>,
     user: Option<(MonitorLayout, PhysicalPosition<i32>)>,
+    /// Between `WM_ENTERSIZEMOVE` and `WM_EXITSIZEMOVE`: the user is dragging.
+    user_move_active: bool,
 }
 
 impl PlacementTracker {
@@ -139,6 +147,35 @@ impl PlacementTracker {
         }
     }
 
+    /// Windows started its move loop on the bar: a user drag. Nothing is
+    /// moved back until it ends.
+    #[cfg_attr(
+        not(any(windows, test)),
+        allow(dead_code, reason = "the move loop is tracked by a Windows-only subclass")
+    )]
+    pub(super) fn begin_user_move(&mut self) {
+        self.user_move_active = true;
+    }
+
+    /// Windows' move loop ended. `landed` is where the drag left the bar, or
+    /// `None` when it did not move it: the placement then stays as it was.
+    #[cfg_attr(
+        not(any(windows, test)),
+        allow(dead_code, reason = "the move loop is tracked by a Windows-only subclass")
+    )]
+    pub(super) fn end_user_move(
+        &mut self,
+        landed: Option<(MonitorLayout, PhysicalPosition<i32>)>,
+        now: Instant,
+    ) {
+        self.user_move_active = false;
+        if let Some((layout, position)) = landed {
+            self.observe_layout(&layout, now);
+            self.last_move_at = Some(now);
+            self.user = Some((layout, position));
+        }
+    }
+
     /// True when `position` is the user placement (or none is known), so
     /// persisting it cannot overwrite the user's choice with a system move.
     pub(super) fn is_user_position(&self, position: PhysicalPosition<i32>) -> bool {
@@ -147,7 +184,7 @@ impl PlacementTracker {
 
     /// Where to move a displaced bar back to, if anywhere: only when the
     /// layout equals the one the user placed it on and both the layout and
-    /// the bar have been still for [`SETTLE`].
+    /// the bar have been still for [`SETTLE`], and no user drag is under way.
     pub(super) fn restore_target(
         &mut self,
         layout: MonitorLayout,
@@ -155,7 +192,8 @@ impl PlacementTracker {
         now: Instant,
     ) -> Option<PhysicalPosition<i32>> {
         self.observe_layout(&layout, now);
-        if Self::within(self.layout_changed_at, now, SETTLE)
+        if self.user_move_active
+            || Self::within(self.layout_changed_at, now, SETTLE)
             || Self::within(self.last_move_at, now, SETTLE)
         {
             return None;
@@ -322,6 +360,126 @@ mod tests {
         assert_eq!(
             tracker.restore_target(desk(), ABOVE_TASKBAR, later + SETTLE * 4),
             None
+        );
+    }
+
+    /// A drag whose every `Moved` the button test took for the system's (no
+    /// button reported held, or the moves delivered after the release): the
+    /// end of Windows' move loop still makes the drop spot the placement.
+    #[test]
+    fn a_drag_whose_moves_all_look_like_the_systems_is_kept_at_the_move_loop_end() {
+        let start = Instant::now();
+        let mut tracker = PlacementTracker::default();
+        tracker.record_user(desk(), OVER_TASKBAR, start);
+
+        let at = start + Duration::from_secs(10);
+        let dropped = PhysicalPosition::new(600, 300);
+        tracker.begin_user_move();
+        // The one move of an outline drag, at the release.
+        assert_eq!(
+            tracker.classify_move(desk(), dropped, false, at),
+            MoveKind::System
+        );
+        tracker.end_user_move(Some((desk(), dropped)), at + Duration::from_millis(5));
+
+        // What hide and close persist, and what the poll keeps.
+        assert!(tracker.is_user_position(dropped));
+        assert!(!tracker.is_user_position(OVER_TASKBAR));
+        assert_eq!(tracker.restore_target(desk(), dropped, at + SETTLE * 2), None);
+        // A late `Moved` at the drop spot is the user's, so it is saved too.
+        assert_eq!(
+            tracker.classify_move(desk(), dropped, false, at + SETTLE * 2),
+            MoveKind::User
+        );
+    }
+
+    #[test]
+    fn after_a_drag_a_move_windows_makes_is_still_not_kept() {
+        let start = Instant::now();
+        let mut tracker = PlacementTracker::default();
+        tracker.record_user(desk(), OVER_TASKBAR, start);
+        let at = start + Duration::from_secs(10);
+        let dropped = PhysicalPosition::new(600, 300);
+        tracker.begin_user_move();
+        tracker.end_user_move(Some((desk(), dropped)), at);
+
+        // Later, with no move loop, Windows moves the bar (issue #625).
+        let later = at + Duration::from_secs(60);
+        assert_eq!(
+            tracker.classify_move(desk(), ABOVE_TASKBAR, false, later),
+            MoveKind::System
+        );
+        assert!(!tracker.is_user_position(ABOVE_TASKBAR));
+        assert_eq!(
+            tracker.restore_target(desk(), ABOVE_TASKBAR, later + SETTLE),
+            Some(dropped)
+        );
+    }
+
+    #[test]
+    fn no_move_back_while_the_move_loop_is_open() {
+        let start = Instant::now();
+        let mut tracker = PlacementTracker::default();
+        tracker.record_user(desk(), OVER_TASKBAR, start);
+
+        // Window contents shown while dragging: the bar follows the pointer,
+        // and the moves are taken for the system's; then the pointer rests,
+        // the button still held, for longer than SETTLE.
+        let at = start + Duration::from_secs(10);
+        let held = PhysicalPosition::new(900, 500);
+        tracker.begin_user_move();
+        tracker.classify_move(desk(), held, false, at);
+        assert_eq!(tracker.restore_target(desk(), held, at + SETTLE * 5), None);
+        tracker.end_user_move(Some((desk(), held)), at + SETTLE * 6);
+        assert_eq!(tracker.restore_target(desk(), held, at + SETTLE * 8), None);
+    }
+
+    #[test]
+    fn a_move_loop_that_does_not_move_the_bar_keeps_the_placement_and_the_move_back() {
+        let start = Instant::now();
+        let mut tracker = PlacementTracker::default();
+        tracker.record_user(desk(), OVER_TASKBAR, start);
+        let at = start + Duration::from_secs(10);
+        tracker.begin_user_move();
+        tracker.end_user_move(None, at);
+        assert!(tracker.is_user_position(OVER_TASKBAR));
+
+        tracker.classify_move(desk(), ABOVE_TASKBAR, false, at + Duration::from_secs(1));
+        assert_eq!(
+            tracker.restore_target(desk(), ABOVE_TASKBAR, at + Duration::from_secs(1) + SETTLE),
+            Some(OVER_TASKBAR)
+        );
+    }
+
+    /// The Settings button: the bar is put at its default spot, recorded as
+    /// the placement before it is moved there.
+    #[test]
+    fn the_reset_makes_the_default_spot_the_placement_to_keep() {
+        let start = Instant::now();
+        let mut tracker = PlacementTracker::default();
+        tracker.record_user(desk(), OVER_TASKBAR, start);
+        let at = start + Duration::from_secs(10);
+        let dropped = PhysicalPosition::new(600, 300);
+        tracker.begin_user_move();
+        tracker.end_user_move(Some((desk(), dropped)), at);
+
+        let default_spot = PhysicalPosition::new(780, 8);
+        let reset_at = at + Duration::from_secs(30);
+        tracker.record_user(desk(), default_spot, reset_at);
+        // The `Moved` that the reset's own move causes is the user's: saved.
+        assert_eq!(
+            tracker.classify_move(desk(), default_spot, false, reset_at),
+            MoveKind::User
+        );
+        assert!(tracker.is_user_position(default_spot));
+        assert!(!tracker.is_user_position(dropped));
+
+        // A later move Windows makes is undone to the default spot.
+        let later = reset_at + Duration::from_secs(60);
+        tracker.classify_move(desk(), ABOVE_TASKBAR, false, later);
+        assert_eq!(
+            tracker.restore_target(desk(), ABOVE_TASKBAR, later + SETTLE),
+            Some(default_spot)
         );
     }
 

@@ -1051,6 +1051,7 @@ FloatBarInvertColors = 색상 반전
 FloatBarInvertColorsHelper = 밝은 배경에서 밝은 글라스 위에 어두운 텍스트로 전환합니다.
 FloatBarClickThrough = 클릭 통과
 FloatBarClickThroughHelper = 마우스 클릭이 아래 창으로 전달됩니다. 순수 오버레이 모드입니다.
+FloatBarResetPositionButton = 기본 위치로 되돌리기
 AppName = CodexBar
 SettingsWindowTitle = CodexBar 설정
 ErrorPrefix = 오류:

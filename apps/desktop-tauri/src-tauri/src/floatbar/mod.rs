@@ -6,6 +6,7 @@
 //! shell only needs to call into the small public API exported here.
 
 mod commands;
+mod move_loop;
 mod placement;
 mod topmost_guard;
 mod window;

@@ -1051,6 +1051,7 @@ FloatBarInvertColors = Invertir colores
 FloatBarInvertColorsHelper = Cambia a texto oscuro sobre vidrio claro para fondos brillantes.
 FloatBarClickThrough = Ignorar clics
 FloatBarClickThroughHelper = Los clics del mouse pasan a la ventana de abajo: modo de superposición pura.
+FloatBarResetPositionButton = Devolverla a su lugar predeterminado
 AppName = CodexBar
 SettingsWindowTitle = Configuración de CodexBar
 ErrorPrefix = Error:

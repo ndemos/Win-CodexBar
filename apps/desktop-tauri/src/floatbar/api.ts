@@ -15,6 +15,11 @@ export function resizeFloatBar(width: number, height: number): Promise<void> {
   return invoke<void>("resize_float_bar", { width, height });
 }
 
+/** Forget where the bar was dragged and put it back at its default spot. */
+export function resetFloatBarPosition(): Promise<void> {
+  return invoke<void>("reset_float_bar_position");
+}
+
 /** Window label used by the floatbar webview. */
 export const FLOATBAR_WINDOW_LABEL = "floatbar";
 
