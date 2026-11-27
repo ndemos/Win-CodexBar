@@ -24,6 +24,7 @@ import { costPeriodShortLabel } from "../lib/costPeriod";
 import { describeProviderState } from "../lib/providerState";
 import { resetDescriptionFallback, windowDetailText } from "../lib/usageWindows";
 import { localizeProviderText } from "../lib/providerText";
+import { CLAUDE_SCOPED_WEEKLY_ID_PREFIX, localizeWindowLabel } from "../lib/windowLabels";
 import {
   type MetricLane,
   quotaWarningWindowForLane,
@@ -222,15 +223,41 @@ type PillTone = "ok" | "warn" | "crit";
 
 const TONE_RANK: Record<PillTone, number> = { ok: 0, warn: 1, crit: 2 };
 
-/** One metric shown inside a pill, with the card lane it came from. */
-type PillMetric = { window: RateWindowSnapshot; lane: MetricLane | null };
+/**
+ * One metric shown inside a pill, with the card lane it came from; for an
+ * extra window, also its id and provider title, which name it in the tooltip.
+ */
+type PillMetric = {
+  window: RateWindowSnapshot;
+  lane: MetricLane | null;
+  extra?: { id: string; title: string };
+};
+
+/**
+ * Claude's model weekly (for example the Fable weekly): the first extra window
+ * with Claude's model-scoped weekly id prefix that is a real 7-day window, as
+ * lane `extra`, so its tone follows the global thresholds like the card's
+ * extra rows. Null when there is none; no other provider uses the prefix.
+ */
+function modelWeeklyMetric(provider: ProviderUsageSnapshot): PillMetric | null {
+  const entry = (provider.extraRateWindows ?? []).find(
+    (extra) =>
+      extra.id.startsWith(CLAUDE_SCOPED_WEEKLY_ID_PREFIX) &&
+      extra.window.isInformational !== true &&
+      extra.window.windowMinutes === WEEK_MINUTES,
+  );
+  return entry
+    ? { window: entry.window, lane: "extra", extra: { id: entry.id, title: entry.title } }
+    : null;
+}
 
 /**
  * The metrics a pill shows. With "Show Session and Weekly" on, a real 5-hour
  * primary lane and a real 7-day secondary lane, that is the session lane
- * followed by the weekly lane. Neither slot is guaranteed to carry those
- * windows (some providers put a daily, credit, monthly or account quota
- * there), so any other shape keeps the single menu bar metric.
+ * followed by the weekly lane, and then Claude's model weekly when it reports
+ * one. Neither slot is guaranteed to carry those windows (some providers put
+ * a daily, credit, monthly or account quota there), so any other shape keeps
+ * the single menu bar metric.
  */
 function pillMetrics(provider: ProviderUsageSnapshot, showWeekly: boolean): PillMetric[] {
   const { primary, secondary } = provider;
@@ -242,12 +269,27 @@ function pillMetrics(provider: ProviderUsageSnapshot, showWeekly: boolean): Pill
     !secondary.isInformational &&
     secondary.windowMinutes === WEEK_MINUTES
   ) {
-    return [
+    const metrics: PillMetric[] = [
       { window: primary, lane: "primary" },
       { window: secondary, lane: "secondary" },
     ];
+    const modelWeekly = modelWeeklyMetric(provider);
+    if (modelWeekly) metrics.push(modelWeekly);
+    return metrics;
   }
   return [{ window: provider.selectedMetric, lane: selectedMetricLane(provider) }];
+}
+
+/**
+ * Whether two reset timestamps fall in the same minute, the unit the clock
+ * time shows. False when either is missing or unparseable.
+ */
+function sameResetMinute(a: string | null, b: string | null): boolean {
+  if (!a || !b) return false;
+  const aMs = Date.parse(a);
+  const bMs = Date.parse(b);
+  if (Number.isNaN(aMs) || Number.isNaN(bMs)) return false;
+  return Math.floor(aMs / 60_000) === Math.floor(bMs / 60_000);
 }
 
 function metricTone(
@@ -361,7 +403,7 @@ function MetricSegment({
  *
  * Color follows usage: green default, amber when remaining drops below the
  * high-usage threshold, red when remaining is below the critical threshold
- * or the provider is exhausted. With two metrics shown, the worse one wins.
+ * or the provider is exhausted. With two or three metrics shown, the worst one wins.
  *
  * An informational metric (no budget set, a balance line, no active session)
  * has no quota percentage. Like the tray card and the tray tooltip, the pill
@@ -391,14 +433,23 @@ function ProviderPill({
   remainingSuffix: string;
   stateLabel: string;
 }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const state = describeProviderState(provider.errorState);
   // An error collapses the pill to its first metric with a warning mark.
   const metrics = pillMetrics(provider, showWeekly && !state.isProblem);
   const resetTexts = [
     useWindowResetText(metrics[0].window, resetRelative),
     useWindowResetText(metrics[1]?.window ?? null, resetRelative),
+    useWindowResetText(metrics[2]?.window ?? null, resetRelative),
   ];
+  // The weekly and the model weekly share one reset when they agree to the
+  // minute: the pill draws it once, after the model weekly. The tooltip keeps both.
+  const weeklyResetShared =
+    metrics.length === 3 &&
+    sameResetMinute(metrics[1].window.resetsAt, metrics[2].window.resetsAt);
+  const inlineResetTexts = resetTexts.map((text, index) =>
+    weeklyResetShared && index === 1 ? null : text,
+  );
 
   let tone: PillTone = "ok";
   if (state.isProblem) tone = "crit";
@@ -421,7 +472,19 @@ function ProviderPill({
             metric.window.isInformational === true
               ? `${provider.displayName}: ${labels[index]}`
               : `${provider.displayName}: ${labels[index]} ${displaySuffix}`;
-          return [head, resetText, detailText].filter(Boolean).join("\n");
+          // An extra window is named, as the tray card names it ("Fable weekly").
+          const name = metric.extra
+            ? localizeWindowLabel(
+                metric.extra.title,
+                t,
+                language,
+                metric.window.windowMinutes,
+                metric.extra.id,
+              )
+            : "";
+          return [name ? `${head}, ${name}` : head, resetText, detailText]
+            .filter(Boolean)
+            .join("\n");
         })
         .join("\n");
 
@@ -445,7 +508,7 @@ function ProviderPill({
           <MetricSegment
             label={labels[index]}
             rateWindow={metric.window}
-            resetText={resetTexts[index]}
+            resetText={inlineResetTexts[index]}
             resetRelative={resetRelative}
             showResetInline={showResetInline}
             resetIconSize={resetIconSize}
