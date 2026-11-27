@@ -181,3 +181,66 @@ fn test_settings_roundtrip_with_theme() {
     let (_, loaded) = round_trip(&settings);
     assert_eq!(loaded.theme, ThemePreference::Dark);
 }
+
+#[test]
+fn test_theme_tinted_defaults_off_and_a_file_without_it_reads_untinted() {
+    assert!(!Settings::default().theme_tinted);
+    let legacy_json = r#"{ "theme": "dark", "ui_language": "english" }"#;
+    let settings: Settings = serde_json::from_str(legacy_json).unwrap();
+    assert_eq!(settings.theme, ThemePreference::Dark);
+    assert!(!settings.theme_tinted);
+    assert!(!settings.theme_is_tinted());
+}
+
+#[test]
+fn test_theme_tinted_field_loads_with_or_without_the_tint() {
+    // (stored file, theme it loads as, tinted as stored, tinted as resolved)
+    let table = [
+        (
+            r#"{ "theme": "dark", "theme_tinted": false }"#,
+            ThemePreference::Dark,
+            false,
+            false,
+        ),
+        (
+            r#"{ "theme": "dark", "theme_tinted": true }"#,
+            ThemePreference::Dark,
+            true,
+            true,
+        ),
+        // The tint counts only on Dark.
+        (
+            r#"{ "theme": "light", "theme_tinted": true }"#,
+            ThemePreference::Light,
+            true,
+            false,
+        ),
+        (
+            r#"{ "theme": "auto", "theme_tinted": true }"#,
+            ThemePreference::Auto,
+            true,
+            false,
+        ),
+    ];
+    for (json, theme, stored, resolved) in table {
+        let settings: Settings = serde_json::from_str(json).expect(json);
+        assert_eq!(settings.theme, theme, "{json}");
+        assert_eq!(settings.theme_tinted, stored, "{json}");
+        assert_eq!(settings.theme_is_tinted(), resolved, "{json}");
+    }
+}
+
+#[test]
+fn test_tinted_is_saved_as_dark_with_the_field_beside_it() {
+    let settings = Settings {
+        theme: ThemePreference::Dark,
+        theme_tinted: true,
+        ..Settings::default()
+    };
+    let (json, loaded) = round_trip(&settings);
+    let value: serde_json::Value = serde_json::from_str(&json).unwrap();
+    // A build without the field reads plain Dark from this.
+    assert_eq!(value["theme"], serde_json::json!("dark"));
+    assert_eq!(value["theme_tinted"], serde_json::json!(true));
+    assert!(loaded.theme_is_tinted());
+}

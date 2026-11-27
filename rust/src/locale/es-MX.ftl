@@ -791,6 +791,7 @@ ThemeHelper = Auto sigue el esquema de color de su sistema. Claro y oscuro lo an
 ThemeAutoOption = Auto (sistema)
 ThemeLightOption = Claro
 ThemeDarkOption = Oscuro
+ThemeTintedOption = Tinted
 SettingsStatusSaving = Guardando…
 ApiKeysTabHint = Configurar claves API para proveedores que usan autenticación basada en tokens. Las claves se almacenan localmente y nunca se transmiten.
 FetchingProviderData = Obteniendo datos del proveedor…

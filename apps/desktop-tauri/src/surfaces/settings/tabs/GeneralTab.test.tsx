@@ -487,25 +487,44 @@ describe("GeneralTab preferred currency picker", () => {
 });
 
 
-  it("renders the theme picker with auto/light/dark options in general mode", () => {
+  it("renders the theme picker with auto/light/dark/tinted options in general mode", () => {
     render(<GeneralTab settings={settings} set={vi.fn()} saving={false} />);
 
     const select = screen.getByRole("combobox", { name: "ThemeLabel" });
     expect(select).toBeInTheDocument();
-    expect(select.querySelectorAll("option")).toHaveLength(3);
+    expect(select.querySelectorAll("option")).toHaveLength(4);
     expect(select.querySelector('option[value="light"]')).not.toBeNull();
     expect(select.querySelector('option[value="dark"]')).not.toBeNull();
     expect(select.querySelector('option[value="auto"]')).not.toBeNull();
+    expect(select.querySelector('option[value="tinted"]')?.textContent).toBe("ThemeTintedOption");
   });
 
-  it("persists a light theme choice via updateSettings", () => {
+  it("persists a light theme choice via updateSettings, clearing the tint", () => {
     const set = vi.fn();
     render(<GeneralTab settings={settings} set={set} saving={false} />);
 
     const select = screen.getByRole("combobox", { name: "ThemeLabel" });
     fireEvent.change(select, { target: { value: "light" } });
 
-    expect(set).toHaveBeenCalledWith({ theme: "light" });
+    expect(set).toHaveBeenCalledWith({ theme: "light", themeTinted: false });
+  });
+
+  it("saves Tinted as dark with the tint, and shows it from that pair", () => {
+    const set = vi.fn();
+    const { rerender } = render(<GeneralTab settings={settings} set={set} saving={false} />);
+    const select = () => screen.getByRole("combobox", { name: "ThemeLabel" }) as HTMLSelectElement;
+    expect(select().value).toBe("dark");
+
+    fireEvent.change(select(), { target: { value: "tinted" } });
+    expect(set).toHaveBeenLastCalledWith({ theme: "dark", themeTinted: true });
+
+    rerender(
+      <GeneralTab settings={{ ...settings, theme: "dark", themeTinted: true }} set={set} saving={false} />,
+    );
+    expect(select().value).toBe("tinted");
+
+    fireEvent.change(select(), { target: { value: "dark" } });
+    expect(set).toHaveBeenLastCalledWith({ theme: "dark", themeTinted: false });
   });
 
   it("does not render the theme picker in notifications mode", () => {

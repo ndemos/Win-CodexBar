@@ -738,6 +738,7 @@ ThemeHelper = 自动跟随系统配色方案；浅色/深色可手动覆盖。
 ThemeAutoOption = 自动（跟随系统）
 ThemeLightOption = 浅色
 ThemeDarkOption = 深色
+ThemeTintedOption = Tinted
 SettingsStatusSaving = 保存中…
 ApiKeysTabHint = 为使用令牌认证的服务商配置 API 密钥。密钥仅存储在本地，不会上传。
 FetchingProviderData = 正在获取服务商数据…

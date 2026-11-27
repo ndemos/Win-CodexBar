@@ -229,4 +229,32 @@ describe("MenuSurface footer", () => {
     expect(await screen.findByText("cards")).toBeInTheDocument();
     expect(screen.queryByRole("navigation")).toBeNull();
   });
+
+  it("marks the surface dark or tinted, and light with neither class, in both looks", async () => {
+    const themeClasses = (element: Element | null) =>
+      [...(element?.classList ?? [])].filter(
+        (name) => name === "menu-surface--dark" || name === "menu-surface--tinted",
+      );
+    for (const variant of ["classic", "modern"] as const) {
+      for (const [theme, expected] of [
+        [undefined, []],
+        ["light", []],
+        ["dark", ["menu-surface--dark"]],
+        ["tinted", ["menu-surface--tinted"]],
+      ] as const) {
+        const { container, unmount } = render(
+          <LocaleProvider>
+            <MenuSurface variant={variant} theme={theme}>
+              <div>cards</div>
+            </MenuSurface>
+          </LocaleProvider>,
+        );
+        await screen.findByText("cards");
+        const surface = container.querySelector(".menu-surface--tray");
+        expect(surface, `${variant} ${theme}`).toHaveClass(`menu-surface--${variant}`);
+        expect(themeClasses(surface), `${variant} ${theme}`).toEqual(expected);
+        unmount();
+      }
+    }
+  });
 });

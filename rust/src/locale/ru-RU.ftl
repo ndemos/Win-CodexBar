@@ -774,6 +774,7 @@ ThemeHelper = Автоматически соответствует цветов
 ThemeAutoOption = Авто (система)
 ThemeLightOption = Свет
 ThemeDarkOption = Темный
+ThemeTintedOption = Tinted
 SettingsStatusSaving = Сохранение…
 ApiKeysTabHint = Настройте ключи API для провайдеров, использующих аутентификацию на основе токенов. Ключи хранятся локально и никогда не передаются.
 FetchingProviderData = Получение данных провайдера…

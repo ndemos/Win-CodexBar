@@ -268,3 +268,144 @@ describe("modern tray stylesheet", () => {
     expect(ruleBlock(modern, `${MODERN} .overview-spend`)).toContain("padding: 10px 16px");
   });
 });
+
+/** Every innermost `selector { body }` of a stylesheet, comments removed. */
+function rules(css: string): { selector: string; body: string }[] {
+  const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  return [...withoutComments.matchAll(/([^{}@;]+)\{([^{}]*)\}/g)].map((m) => ({
+    selector: m[1].trim(),
+    body: m[2],
+  }));
+}
+
+const squash = (text: string) => text.replace(/\s+/g, " ").trim();
+
+describe("classic header", () => {
+  it("gives Classic a scoped copy of each of Modern's labelled-tab rules", () => {
+    const tabRules = rules(modern).filter(
+      (rule) => rule.selector.includes(".provider-grid--tabs") && !/menu-surface--(dark|tinted)/.test(rule.selector),
+    );
+    expect(tabRules.length).toBeGreaterThanOrEqual(12);
+    for (const rule of tabRules) {
+      const classic = rule.selector
+        .split(MODERN)
+        .join(".menu-surface--tray.menu-surface--classic");
+      expect(squash(ruleBlock(tray, classic)), classic).toBe(squash(rule.body));
+    }
+  });
+});
+
+describe("tray panel themes", () => {
+  const menuPopover = loadStylesheet("styles/menu-popover.css");
+  const trayPanel = loadStylesheet("styles/tray-panel.css");
+  const CLASSIC_DARK = ".menu-surface--tray.menu-surface--dark";
+  const CLASSIC_TINTED = ".menu-surface--tray.menu-surface--tinted";
+  const MODERN_DARK = `${MODERN}.menu-surface--dark`;
+  const MODERN_TINTED = `${MODERN}.menu-surface--tinted`;
+  // The Windows accent, set inline on the surface (accentSelectionStyle); the
+  // block's value is only the fallback, the same in every theme.
+  const SAME_IN_EVERY_THEME = ["--mac-selection-bg", "--mac-selection-text"];
+  // Set by the light block but read by no rule (checked below).
+  const UNREAD = ["--mac-marker", "--mac-accent", "--mac-metric-card-bg", "--chart-cost-fg"];
+
+  /** Custom properties a block sets to a colour, and `color-scheme`. */
+  function colours(block: string): string[] {
+    return [...block.matchAll(/(--[\w-]+|color-scheme)\s*:\s*([^;]+);/g)]
+      .filter(
+        ([, name, value]) =>
+          /#[0-9a-f]{3,8}\b|rgba?\(/i.test(value) ||
+          name === "--surface-tint-rgb" ||
+          name === "color-scheme",
+      )
+      .map(([, name]) => name);
+  }
+
+  it("gives every colour of each look's light block a dark and a tinted value", () => {
+    for (const [light, dark, tinted] of [
+      [ruleBlock(menuPopover, ".menu-surface--tray"), ruleBlock(tray, CLASSIC_DARK), ruleBlock(tray, CLASSIC_TINTED)],
+      [ruleBlock(modern, MODERN), ruleBlock(modern, MODERN_DARK), ruleBlock(modern, MODERN_TINTED)],
+    ]) {
+      const needed = colours(light).filter(
+        (name) => !SAME_IN_EVERY_THEME.includes(name) && !UNREAD.includes(name),
+      );
+      expect(needed.length).toBeGreaterThan(5);
+      for (const name of needed) {
+        expect(colours(dark), `dark ${name}`).toContain(name);
+        expect(colours(tinted), `tinted ${name}`).toContain(name);
+      }
+    }
+    expect(ruleBlock(tray, CLASSIC_DARK)).toContain("color-scheme: dark");
+    expect(ruleBlock(tray, CLASSIC_TINTED)).toContain("color-scheme: dark");
+  });
+
+  it("leaves the exempted light colours unread", () => {
+    const everything = [base, tray, modern, settings, loadStylesheet("surfaces/menu-surface-layout.css")].join("\n");
+    for (const name of UNREAD) {
+      expect(everything, name).not.toContain(`var(${name}`);
+    }
+  });
+
+  it("gives each fixed light colour of the panel a dark and a tinted rule", () => {
+    const fixed: [css: string, light: string, property: string, dark: [string, string], tinted: [string, string]][] = [
+      // The switcher's icons, black by filter in light: both looks.
+      [menuPopover, ".menu-surface--tray .provider-grid__item .provider-icon", "filter",
+        [tray, `${CLASSIC_DARK} .provider-grid__item .provider-icon`],
+        [tray, `${CLASSIC_TINTED} .provider-grid__item .provider-icon`]],
+      [tray, ".menu-surface--tray .provider-grid__item:hover", "background",
+        [tray, `${CLASSIC_DARK} .provider-grid__item:not(.provider-grid__item--active):hover`],
+        [tray, `${CLASSIC_TINTED} .provider-grid__item:not(.provider-grid__item--active):hover`]],
+      [tray, ".menu-surface--tray.menu-surface--classic .provider-grid--tabs .provider-grid__weekly-track", "background",
+        [tray, ".menu-surface--tray.menu-surface--classic.menu-surface--dark .provider-grid--tabs .provider-grid__weekly-track"],
+        [tray, ".menu-surface--tray.menu-surface--classic.menu-surface--tinted .provider-grid--tabs .provider-grid__weekly-track"]],
+      [modern, MODERN, "box-shadow", [modern, MODERN_DARK], [modern, MODERN_TINTED]],
+      [modern, `${MODERN} .provider-grid__item:not(.provider-grid__item--active):hover`, "background",
+        [modern, `${MODERN_DARK} .provider-grid__item:not(.provider-grid__item--active):hover`],
+        [modern, `${MODERN_TINTED} .provider-grid__item:not(.provider-grid__item--active):hover`]],
+      [modern, `${MODERN} .provider-grid--tabs .provider-grid__weekly-track`, "background",
+        [modern, `${MODERN_DARK} .provider-grid--tabs .provider-grid__weekly-track`],
+        [modern, `${MODERN_TINTED} .provider-grid--tabs .provider-grid__weekly-track`]],
+      // The move strip, outside the surface: both looks.
+      [trayPanel, ".tray-move-handle__grip", "background",
+        [trayPanel, `.tray-panel-reveal:has(${CLASSIC_DARK}) .tray-move-handle__grip`],
+        [trayPanel, `.tray-panel-reveal:has(${CLASSIC_TINTED}) .tray-move-handle__grip`]],
+      [trayPanel, ".tray-move-handle:hover .tray-move-handle__grip", "background",
+        [trayPanel, `.tray-panel-reveal:has(${CLASSIC_DARK}) .tray-move-handle:hover .tray-move-handle__grip`],
+        [trayPanel, `.tray-panel-reveal:has(${CLASSIC_TINTED}) .tray-move-handle:hover .tray-move-handle__grip`]],
+      // The page behind the panel, and the window's fill (flyout_window.rs).
+      [trayPanel, ":root", "--mac-panel-bg",
+        [trayPanel, `html:has(${CLASSIC_DARK})`],
+        [trayPanel, `html:has(${CLASSIC_TINTED})`]],
+    ];
+    for (const [css, light, property, [darkCss, dark], [tintedCss, tinted]] of fixed) {
+      expect(ruleBlock(css, light), light).toContain(`${property}:`);
+      expect(ruleBlock(darkCss, dark), dark).toContain(`${property}:`);
+      expect(ruleBlock(tintedCss, tinted), tinted).toContain(`${property}:`);
+    }
+  });
+
+  it("hangs every dark and tinted rule on the panel's own elements, never on data-theme", () => {
+    const own =
+      /^(?:\.menu-surface--tray(?:\.menu-surface--(?:classic|modern))?\.menu-surface--(?:dark|tinted)\b|html:has\(\.menu-surface--tray\.menu-surface--(?:dark|tinted)\)|\.tray-panel-reveal:has\(\.menu-surface--tray\.menu-surface--(?:dark|tinted)\))/;
+    const themed = [base, tray, modern]
+      .flatMap(rules)
+      .filter((rule) => /menu-surface--(dark|tinted)/.test(rule.selector));
+    expect(themed.length).toBeGreaterThan(15);
+    for (const rule of themed) {
+      for (const selector of rule.selector.split(/,(?![^(]*\))/)) {
+        expect(selector.trim(), rule.selector).toMatch(own);
+        expect(selector, rule.selector).not.toContain("data-theme");
+      }
+    }
+    // The Settings window's and the floating bar's own stylesheets name neither class.
+    for (const css of [settings, loadStylesheet("floatbar/FloatBar.css")]) {
+      expect(css).not.toMatch(/menu-surface--(dark|tinted)/);
+    }
+  });
+
+  it("leaves the light look's blocks as they were: no theme class in them", () => {
+    expect(ruleBlock(menuPopover, ".menu-surface--tray")).toContain("color-scheme: light");
+    expect(ruleBlock(menuPopover, ".menu-surface--tray")).toContain("--mac-text: rgba(0, 0, 0, 0.85)");
+    expect(ruleBlock(modern, MODERN)).toContain("--mac-text: rgba(22, 22, 46, 0.92)");
+    expect(trayPanel).toMatch(/:root\s*\{\s*--mac-panel-bg: #dedee2;/);
+  });
+});

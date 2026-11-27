@@ -1,11 +1,34 @@
 import { useEffect } from "react";
 import { getSystemTheme } from "../lib/tauri";
-import type { ThemePreference } from "../types/bridge";
+import type { SettingsSnapshot, ThemePreference } from "../types/bridge";
 
 export type ResolvedTheme = "light" | "dark";
 
+/**
+ * Appearance's four choices (Settings > General). Tinted is stored as
+ * `theme: "dark"` with `themeTinted`, so `theme` only ever holds a word every
+ * build reads; a build without the field shows plain Dark.
+ */
+export type ThemeChoice = ThemePreference | "tinted";
+
+export function themeChoiceOf(
+  settings: Pick<SettingsSnapshot, "theme" | "themeTinted">,
+): ThemeChoice {
+  return settings.theme === "dark" && settings.themeTinted === true ? "tinted" : settings.theme;
+}
+
+/** The stored pair for a choice; Automatic, Light and Dark clear the tint. */
+export function themeUpdateFor(choice: ThemeChoice): {
+  theme: ThemePreference;
+  themeTinted: boolean;
+} {
+  return choice === "tinted"
+    ? { theme: "dark", themeTinted: true }
+    : { theme: choice, themeTinted: false };
+}
+
 const MEDIA_QUERY = "(prefers-color-scheme: light)";
-/** How often a visible Settings window re-reads the Windows theme. */
+/** How often a visible window that follows Windows (Settings, the tray panel) re-reads its theme. */
 const SYSTEM_THEME_POLL_MS = 30_000;
 
 function prefersLight(): boolean {
@@ -36,13 +59,13 @@ function apply(theme: ResolvedTheme) {
 }
 
 /**
- * Applies the Windows app theme read through the shell. Every native window is
+ * Reports the Windows app theme read through the shell. Every native window is
  * pinned Dark, so the webview's media query can't report the OS setting. The
  * shell is re-asked on focus, on settings changes, and every
  * SYSTEM_THEME_POLL_MS while the window is visible. No theme-change event is
- * used: the pinned theme may suppress one.
+ * used: the pinned theme may suppress one. Returns the function that stops it.
  */
-function followWindowsTheme(): () => void {
+export function watchWindowsTheme(onTheme: (theme: ResolvedTheme) => void): () => void {
   let cancelled = false;
   // Reads can overlap (focus during a poll); only the latest one may apply.
   let latestRequest = 0;
@@ -50,7 +73,7 @@ function followWindowsTheme(): () => void {
     const request = ++latestRequest;
     getSystemTheme()
       .then((theme) => {
-        if (!cancelled && request === latestRequest) apply(theme);
+        if (!cancelled && request === latestRequest) onTheme(theme);
       })
       .catch(() => {});
   };
@@ -94,7 +117,7 @@ export function useTheme(preference: ThemePreference, options: UseThemeOptions =
 
   useEffect(() => {
     if (preference === "auto" && followSystem && hasTauriBridge()) {
-      return followWindowsTheme();
+      return watchWindowsTheme(apply);
     }
 
     apply(resolveTheme(preference));

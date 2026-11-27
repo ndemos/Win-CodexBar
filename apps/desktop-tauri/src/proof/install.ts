@@ -1,4 +1,5 @@
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
+import { themeUpdateFor } from "../hooks/useTheme";
 import { buildProofScenario } from "./fixtures/scenarios";
 import { PROOF_WINDOWS, windowLabel, type ProofParams } from "./params";
 import { createProofRouter, type ProofCall, type ProofRouter } from "./router";
@@ -22,7 +23,8 @@ declare global {
 export function installProofMocks(params: ProofParams, now: Date = new Date()): ProofRouter {
   const scenario = buildProofScenario(params.fixture, now);
   if (params.theme) {
-    scenario.settings = { ...scenario.settings, theme: params.theme };
+    // Stored as the app stores it: Tinted is Dark with the tint.
+    scenario.settings = { ...scenario.settings, ...themeUpdateFor(params.theme) };
   }
   const router = createProofRouter(scenario, {
     window: params.window,

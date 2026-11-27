@@ -214,6 +214,9 @@ pub const EXCLUDED_KEYS: &[&str] = &[
     "highlight_menu_cards_on_hover",
     // No reader anywhere in the app.
     "merge_tray_icons",
+    // This build's own (Appearance "Tinted"): other builds reject a document
+    // with an unknown key, so it stays out and `theme` travels as Dark.
+    "theme_tinted",
 ];
 
 fn typed<T: DeserializeOwned>(value: &Value) -> bool {

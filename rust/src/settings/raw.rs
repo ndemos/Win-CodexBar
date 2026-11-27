@@ -323,6 +323,8 @@ pub(super) struct RawSettings {
     #[serde(default)]
     ui_language_follows_system: bool,
     theme: ThemePreference,
+    #[serde(default)]
+    theme_tinted: bool,
     #[serde(default = "default_window_scale_percent")]
     window_scale_percent: u16,
     #[serde(default = "default_tray_scale_percent")]
@@ -501,6 +503,7 @@ impl Default for RawSettings {
             ui_language: s.ui_language,
             ui_language_follows_system: s.ui_language_follows_system,
             theme: s.theme,
+            theme_tinted: s.theme_tinted,
             window_scale_percent: s.window_scale_percent,
             tray_scale_percent: s.tray_scale_percent,
             tray_panel_style: s.tray_panel_style,
@@ -870,6 +873,7 @@ impl From<RawSettings> for Settings {
             ui_language: raw.ui_language,
             ui_language_follows_system: raw.ui_language_follows_system,
             theme: raw.theme,
+            theme_tinted: raw.theme_tinted,
             window_scale_percent: clamp_window_scale_percent(raw.window_scale_percent),
             tray_scale_percent: clamp_tray_scale_percent(raw.tray_scale_percent),
             tray_panel_style: normalize_tray_panel_style(&raw.tray_panel_style),

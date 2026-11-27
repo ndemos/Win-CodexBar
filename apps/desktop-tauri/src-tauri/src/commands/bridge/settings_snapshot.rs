@@ -128,6 +128,8 @@ pub struct SettingsSnapshot {
     ui_language: &'static str,
     ui_language_follows_system: bool,
     theme: &'static str,
+    /// Appearance "Tinted": `theme` is `dark` and the tint is on.
+    theme_tinted: bool,
     window_scale_percent: u16,
     tray_scale_percent: u16,
     tray_panel_style: String,
@@ -212,6 +214,7 @@ pub fn get_settings_snapshot() -> SettingsSnapshot {
 
 impl From<Settings> for SettingsSnapshot {
     fn from(settings: Settings) -> Self {
+        let theme_tinted = settings.theme_is_tinted();
         let avoid_keychain_prompts = settings.claude_avoid_keychain_prompts();
         let claude_swap_enabled = settings.claude_swap_enabled();
         let claude_swap_executable_path = settings.claude_swap_executable_path().to_string();
@@ -332,6 +335,7 @@ impl From<Settings> for SettingsSnapshot {
             ui_language: language_label(settings.ui_language),
             ui_language_follows_system: settings.ui_language_follows_system,
             theme: theme_label(settings.theme),
+            theme_tinted,
             window_scale_percent: settings.window_scale_percent,
             tray_scale_percent: settings.tray_scale_percent,
             tray_panel_style: settings.tray_panel_style,
@@ -499,5 +503,30 @@ mod tests {
         let json = serde_json::to_value(SettingsSnapshot::from(on)).expect("serialize snapshot");
         assert_eq!(json["mergedOverviewAllAccounts"], serde_json::json!(true));
         assert!(json.get("merged_overview_all_accounts").is_none());
+    }
+
+    #[test]
+    fn the_tint_reaches_the_bridge_only_on_dark() {
+        // (stored theme, stored tint, theme sent, tint sent)
+        let table = [
+            (ThemePreference::Auto, false, "auto", false),
+            (ThemePreference::Light, false, "light", false),
+            (ThemePreference::Dark, false, "dark", false),
+            (ThemePreference::Dark, true, "dark", true),
+            (ThemePreference::Light, true, "light", false),
+            (ThemePreference::Auto, true, "auto", false),
+        ];
+        for (theme, theme_tinted, sent_theme, sent_tint) in table {
+            let settings = Settings {
+                theme,
+                theme_tinted,
+                ..Settings::default()
+            };
+            let json =
+                serde_json::to_value(SettingsSnapshot::from(settings)).expect("serialize snapshot");
+            let case = format!("{theme:?} {theme_tinted}");
+            assert_eq!(json["theme"], serde_json::json!(sent_theme), "{case}");
+            assert_eq!(json["themeTinted"], serde_json::json!(sent_tint), "{case}");
+        }
     }
 }

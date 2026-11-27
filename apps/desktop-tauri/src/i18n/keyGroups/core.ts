@@ -955,6 +955,7 @@ export const CORE_LOCALE_KEYS = [
   "ThemeAutoOption",
   "ThemeLightOption",
   "ThemeDarkOption",
+  "ThemeTintedOption",
   "SettingsStatusSaving",
   "ApiKeysTabHint",
   "FetchingProviderData",

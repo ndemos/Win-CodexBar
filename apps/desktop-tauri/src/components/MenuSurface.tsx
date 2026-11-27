@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { useLocale } from "../hooks/useLocale";
+import type { PanelTheme } from "../hooks/usePanelTheme";
 import type { TrayPanelStyle } from "../types/bridge";
 
 export type MenuRowId =
@@ -84,6 +85,9 @@ interface MenuSurfaceProps {
   hoverHighlight?: boolean;
   /** Settings > Menu > Panel look. */
   variant?: TrayPanelStyle;
+  /** The panel's theme from Appearance: dark and tinted add their class;
+   *  light, the panel's own look, adds none. */
+  theme?: PanelTheme;
   children: ReactNode;
 }
 
@@ -99,13 +103,14 @@ export default function MenuSurface({
   style,
   hoverHighlight = true,
   variant = "modern",
+  theme = "light",
   children,
 }: MenuSurfaceProps) {
   const { t } = useLocale();
   const groups = footerGroups.filter((group) => group.length > 0);
   return (
     <div
-      className={`menu-surface menu-surface--tray menu-surface--${variant}${hoverHighlight ? "" : " menu-surface--hover-highlight-off"}`}
+      className={`menu-surface menu-surface--tray menu-surface--${variant}${theme === "light" ? "" : ` menu-surface--${theme}`}${hoverHighlight ? "" : " menu-surface--hover-highlight-off"}`}
       style={style}
     >
       {banner}

@@ -12,6 +12,17 @@ body:has(.tray-panel-reveal),
 .tray-panel-reveal {
   background: var(--mac-panel-bg);
 }
+/* The panel's dark and tinted themes (the surface's class, set by TrayPanel):
+   the page behind the panel takes the theme's background, the colour the
+   window's own fill takes too (flyout_window.rs). Keyed on the panel's own
+   surface: this window's <html> already reads data-theme="dark" under
+   Automatic and Dark, whatever the panel shows. */
+html:has(.menu-surface--tray.menu-surface--dark) {
+  --mac-panel-bg: #2c2c2e;
+}
+html:has(.menu-surface--tray.menu-surface--tinted) {
+  --mac-panel-bg: #262540;
+}
 .tray-panel-reveal {
   display: flex;
   flex-direction: column;
@@ -52,6 +63,18 @@ body:has(.tray-panel-reveal),
 }
 .tray-move-handle:hover .tray-move-handle__grip {
   background: rgba(0, 0, 0, 0.38);
+}
+.tray-panel-reveal:has(.menu-surface--tray.menu-surface--dark) .tray-move-handle__grip {
+  background: rgba(255, 255, 255, 0.22);
+}
+.tray-panel-reveal:has(.menu-surface--tray.menu-surface--dark) .tray-move-handle:hover .tray-move-handle__grip {
+  background: rgba(255, 255, 255, 0.42);
+}
+.tray-panel-reveal:has(.menu-surface--tray.menu-surface--tinted) .tray-move-handle__grip {
+  background: rgba(220, 220, 255, 0.24);
+}
+.tray-panel-reveal:has(.menu-surface--tray.menu-surface--tinted) .tray-move-handle:hover .tray-move-handle__grip {
+  background: rgba(220, 220, 255, 0.44);
 }
 .tray-panel-reveal--movable .menu-surface--tray {
   padding-top: 12px;

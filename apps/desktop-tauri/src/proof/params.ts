@@ -1,4 +1,4 @@
-import type { ThemePreference } from "../types/bridge";
+import type { ThemeChoice } from "../hooks/useTheme";
 import { FLOATBAR_WINDOW_LABEL } from "../floatbar/api";
 import { isProofScenarioName, type ProofScenarioName } from "./fixtures/scenarios";
 
@@ -13,8 +13,8 @@ export interface ProofParams {
   /** Raw settings tab request (`general`, `providers:codex`, ...); App parses it. */
   tab: string;
   fixture: ProofScenarioName;
-  /** Overrides the fixture's saved theme when present. */
-  theme: ThemePreference | null;
+  /** Overrides the fixture's Appearance choice when present (`tinted` included). */
+  theme: ThemeChoice | null;
   /** The Windows app theme (`system=light|dark`); dark when absent. */
   systemTheme: ProofSystemTheme;
 }
@@ -23,8 +23,8 @@ function isProofWindow(value: string): value is ProofWindow {
   return (PROOF_WINDOWS as readonly string[]).includes(value);
 }
 
-function isThemePreference(value: string): value is ThemePreference {
-  return value === "dark" || value === "light" || value === "auto";
+function isThemeChoice(value: string): value is ThemeChoice {
+  return value === "dark" || value === "light" || value === "auto" || value === "tinted";
 }
 
 function isSystemTheme(value: string): value is ProofSystemTheme {
@@ -41,7 +41,7 @@ export function parseProofParams(search: string): ProofParams {
     window: isProofWindow(windowParam) ? windowParam : "main",
     tab: params.get("tab") || "general",
     fixture: isProofScenarioName(fixture) ? fixture : "default",
-    theme: isThemePreference(theme) ? theme : null,
+    theme: isThemeChoice(theme) ? theme : null,
     systemTheme: isSystemTheme(system) ? system : "dark",
   };
 }

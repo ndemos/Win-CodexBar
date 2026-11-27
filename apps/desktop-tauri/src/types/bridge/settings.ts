@@ -310,6 +310,8 @@ export interface SettingsSnapshot {
   /** Language "System": `uiLanguage` follows the Windows display language. */
   uiLanguageFollowsSystem: boolean;
   theme: ThemePreference;
+  /** Appearance "Tinted": `theme` is "dark" and the tint is on. Absent reads as off. */
+  themeTinted?: boolean;
   /** 100..=250 — clamped server-side. */
   windowScalePercent: number;
   /** 100..=200 — clamped server-side. */
@@ -487,6 +489,8 @@ export interface SettingsUpdate {
   /** `true` picks "System"; picking a `uiLanguage` turns it off. */
   uiLanguageFollowsSystem?: boolean;
   theme?: ThemePreference;
+  /** Kept only with `theme: "dark"`; a `theme` sent without it clears it. */
+  themeTinted?: boolean;
   windowScalePercent?: number;
   trayScalePercent?: number;
   trayPanelStyle?: TrayPanelStyle;

@@ -1,6 +1,7 @@
 import { cleanup, configure, render, screen } from "@testing-library/react";
 import { clearMocks } from "@tauri-apps/api/mocks";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { SettingsSnapshot } from "../types/bridge";
 import { parseProofParams } from "./params";
 import type { ProofRouter } from "./router";
 
@@ -58,6 +59,38 @@ describe("proof build renders App over the mocked bridge", { timeout: 20_000 }, 
     expect((await screen.findAllByText(/work@example\.com/)).length).toBeGreaterThan(0);
     expect((await screen.findAllByText(/personal@example\.com/)).length).toBeGreaterThan(0);
   });
+
+  it.each([
+    ["default", "light", "", "light", null],
+    ["default", "dark", "", "dark", "menu-surface--dark"],
+    ["default", "tinted", "", "dark", "menu-surface--tinted"],
+    ["classic-look", "light", "", "light", null],
+    ["classic-look", "dark", "", "dark", "menu-surface--dark"],
+    ["classic-look", "tinted", "", "dark", "menu-surface--tinted"],
+    ["classic-look", "auto", "&system=light", "light", null],
+    ["classic-look", "auto", "&system=dark", "dark", "menu-surface--dark"],
+  ])(
+    "draws the %s flyout on theme=%s%s",
+    async (fixture, theme, system, containerTheme, themeClass) => {
+      const router = await renderProof(`?window=flyout&fixture=${fixture}&theme=${theme}${system}`);
+      if (theme === "tinted") {
+        // Stored as the app stores it: Dark with the tint.
+        const snapshot = router.handle("get_settings_snapshot") as SettingsSnapshot;
+        expect(snapshot.theme).toBe("dark");
+        expect(snapshot.themeTinted).toBe(true);
+      }
+      await vi.waitFor(
+        () => {
+          const surface = document.querySelector(".menu-surface--tray");
+          expect(surface?.parentElement?.getAttribute("data-theme")).toBe(containerTheme);
+          for (const name of ["menu-surface--dark", "menu-surface--tinted"]) {
+            expect(surface?.classList.contains(name), name).toBe(name === themeClass);
+          }
+        },
+        { timeout: 10_000 },
+      );
+    },
+  );
 
   it("renders the main window with no providers enabled", async () => {
     const router = await renderProof("?window=main&fixture=empty");

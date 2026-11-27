@@ -24,9 +24,9 @@ import type {
   NotificationSoundEvent,
   NotificationSoundPaths,
   NotificationSoundTheme,
-  ThemePreference,
 } from "../../../types/bridge";
 import type { LocaleKey } from "../../../i18n/keys";
+import { themeChoiceOf, themeUpdateFor, type ThemeChoice } from "../../../hooks/useTheme";
 import { CURRENCY_PICKER_OPTIONS } from "../../../lib/currency";
 import type { TabProps } from "../settingsTabs";
 import PreferencesTransferSection from "./PreferencesTransferSection";
@@ -125,10 +125,12 @@ const NOTIFICATION_SOUND_THEME_SELECT_MIN_WIDTH = 180;
 const NOTIFICATION_SOUND_PREVIEW_DURATION_MS = 1500;
 
 
-const THEME_OPTIONS: { value: ThemePreference; labelKey: LocaleKey }[] = [
+// Tinted is saved as Dark with `themeTinted` (`themeUpdateFor`).
+const THEME_OPTIONS: { value: ThemeChoice; labelKey: LocaleKey }[] = [
   { value: "auto", labelKey: "ThemeAutoOption" },
   { value: "light", labelKey: "ThemeLightOption" },
   { value: "dark", labelKey: "ThemeDarkOption" },
+  { value: "tinted", labelKey: "ThemeTintedOption" },
 ];
 
 function fileName(path: string): string {
@@ -346,14 +348,14 @@ export default function GeneralTab({
         <Field label={t("Appearance")} description={t("ThemeHelper")}>
           <Select
             variant="menu"
-            value={settings.theme}
+            value={themeChoiceOf(settings)}
             disabled={saving}
             ariaLabel={t("ThemeLabel")}
             options={THEME_OPTIONS.map((option) => ({
               value: option.value,
               label: t(option.labelKey),
             }))}
-            onChange={(value) => set({ theme: value as ThemePreference })}
+            onChange={(value) => set(themeUpdateFor(value as ThemeChoice))}
           />
         </Field>
         <Field label={t("StartAtLogin")}>

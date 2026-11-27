@@ -738,6 +738,7 @@ ThemeHelper = 自動はシステムの配色に従います。ライトまたは
 ThemeAutoOption = 自動（システム）
 ThemeLightOption = ライト
 ThemeDarkOption = ダーク
+ThemeTintedOption = Tinted
 SettingsStatusSaving = 保存中…
 ApiKeysTabHint = トークン認証を使うプロバイダーの API キーを設定。キーはローカルに保存され、送信されません。
 FetchingProviderData = プロバイダーデータを取得中…

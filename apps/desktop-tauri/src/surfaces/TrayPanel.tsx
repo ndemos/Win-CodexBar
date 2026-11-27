@@ -9,6 +9,8 @@ import { sumDisplayCurrencyAmounts } from "../lib/currency";
 import { getUsageSpendSummary, resetFlyoutPosition } from "../lib/tauri";
 import { useTrayPanelController } from "../hooks/useTrayPanelController";
 import { useStayAwakeStatus } from "../hooks/useStayAwakeStatus";
+import { usePanelTheme } from "../hooks/usePanelTheme";
+import { themeChoiceOf } from "../hooks/useTheme";
 import MenuCard from "../components/MenuCard";
 import MenuSurface, { MenuEmpty } from "../components/MenuSurface";
 import UpdateBanner from "../components/UpdateBanner";
@@ -77,6 +79,13 @@ export default function TrayPanel({ state }: { state: BootstrapState }) {
   const claudeSwapAccounts = useClaudeSwapOverviewAccounts({
     enabled: settings.mergedOverviewAllAccounts === true,
   });
+
+  // The panel's theme follows Appearance from its own live settings (a save in
+  // Settings reaches them through settings-changed). The dark and tinted
+  // colours hang on the surface's class; the container's data-theme only
+  // brings the shared tokens along.
+  const panelTheme = usePanelTheme(themeChoiceOf(settings));
+  const containerTheme = panelTheme === "light" ? "light" : "dark";
 
   const surfaceStyle = {
     zoom: trayScale,
@@ -184,11 +193,11 @@ export default function TrayPanel({ state }: { state: BootstrapState }) {
 
   if (sorted.length === 0) {
     return (
-      <div className={containerClassName} data-theme="light">
+      <div className={containerClassName} data-theme={containerTheme}>
         {moveHandle}
         <MenuSurface banner={banner} footerGroups={footerGroups}
           statusLine={statusLine} style={surfaceStyle} hoverHighlight={hoverHighlight}
-          variant={panelStyle}>
+          variant={panelStyle} theme={panelTheme}>
           {stayAwakeStatus}
           {settings.agentSessionsEnabled && <AgentSessions key={settings.agentSessionsLocalOnly ? "local-only" : "all-hosts"} />}
           <MenuEmpty
@@ -202,11 +211,11 @@ export default function TrayPanel({ state }: { state: BootstrapState }) {
   }
 
   return (
-    <div className={containerClassName} data-theme="light">
+    <div className={containerClassName} data-theme={containerTheme}>
       {moveHandle}
       <MenuSurface banner={banner} footerGroups={footerGroups}
         statusLine={statusLine} style={surfaceStyle} hoverHighlight={hoverHighlight}
-        variant={panelStyle}>
+        variant={panelStyle} theme={panelTheme}>
         {stayAwakeStatus}
         {settings.agentSessionsEnabled && <AgentSessions key={settings.agentSessionsLocalOnly ? "local-only" : "all-hosts"} />}
         <ProviderGrid
@@ -214,7 +223,6 @@ export default function TrayPanel({ state }: { state: BootstrapState }) {
           selectedProviderId={selectedProviderId}
           showAsUsed={settings.showAsUsed}
           showProviderIcons={settings.switcherShowsIcons}
-          variant={panelStyle}
           expanded={gridExpanded}
           onExpandedChange={setGridExpanded}
           onSelect={handleGridClick}

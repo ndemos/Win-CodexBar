@@ -12,7 +12,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use codexbar::settings::Settings;
+use codexbar::settings::{Settings, ThemePreference};
 use tauri::{AppHandle, Manager, PhysicalPosition, WebviewUrl};
 
 use super::activation::{self, Activation};
@@ -23,6 +23,31 @@ pub const FLYOUT_LABEL: &str = "flyout";
 
 /// The window paints this before the page loads and on every erase.
 const PANEL_FILL: tauri::utils::config::Color = tauri::utils::config::Color(0xDE, 0xDE, 0xE2, 0xFF);
+/// The same for the panel's dark and tinted themes (`--mac-panel-bg` in each).
+const PANEL_FILL_DARK: tauri::utils::config::Color =
+    tauri::utils::config::Color(0x2C, 0x2C, 0x2E, 0xFF);
+const PANEL_FILL_TINTED: tauri::utils::config::Color =
+    tauri::utils::config::Color(0x26, 0x25, 0x40, 0xFF);
+
+/// The fill for the theme the panel shows (TrayPanel's `usePanelTheme`):
+/// Light, Dark or Tinted as set; under Automatic the Windows app theme,
+/// light or dark, which `system_theme` reads only then.
+fn panel_fill(
+    settings: &Settings,
+    system_theme: impl FnOnce() -> String,
+) -> tauri::utils::config::Color {
+    match settings.theme {
+        ThemePreference::Light => PANEL_FILL,
+        ThemePreference::Dark if settings.theme_is_tinted() => PANEL_FILL_TINTED,
+        ThemePreference::Dark => PANEL_FILL_DARK,
+        ThemePreference::Auto if system_theme() == "light" => PANEL_FILL,
+        ThemePreference::Auto => PANEL_FILL_DARK,
+    }
+}
+
+fn current_panel_fill(settings: &Settings) -> tauri::utils::config::Color {
+    panel_fill(settings, crate::commands::get_system_theme)
+}
 
 /// Same window used to close a same-click blur-dismiss/reopen race as the
 /// pre-split tray panel handling (formerly `shell::transition::handle_tray_panel_click`,
@@ -103,6 +128,10 @@ fn open_with_anchor(
         } else {
             reanchor(app)?;
         }
+        // The theme may have changed since the last open; the fill is set
+        // before the show so the window never erases to the old one first.
+        // Best-effort: a failure leaves the previous fill.
+        let _set_fill = window.set_background_color(Some(current_panel_fill(&settings)));
         window.show().map_err(|e| e.to_string())?;
         activation::apply(&window, activation)?;
         if show_grace_starts_now(false) {
@@ -133,7 +162,7 @@ fn open_with_anchor(
         // WebView2 shares `prefers-color-scheme` across the profile, so the
         // flyout stays pinned dark like the other windows.
         .theme(Some(tauri::Theme::Dark))
-        .background_color(PANEL_FILL)
+        .background_color(current_panel_fill(&settings))
         // CRITICAL: dynamically-built windows default to drag-drop ENABLED,
         // which intercepts the HTML5 draggable events the provider grid's
         // drag-reorder (ProviderGrid.tsx) relies on — see `main`'s
@@ -538,6 +567,52 @@ mod tests {
         let tauri::utils::config::Color(r, g, b, a) = PANEL_FILL;
         assert_eq!(a, 0xFF);
         assert!(css.contains(&format!("--mac-panel-bg: #{r:02x}{g:02x}{b:02x};")));
+    }
+
+    #[test]
+    fn dark_and_tinted_panel_fills_match_their_css_panel_backgrounds() {
+        let css = include_str!("../../../src/styles/tray-panel.css");
+        for (selector, fill) in [
+            ("html:has(.menu-surface--tray.menu-surface--dark)", PANEL_FILL_DARK),
+            ("html:has(.menu-surface--tray.menu-surface--tinted)", PANEL_FILL_TINTED),
+        ] {
+            let start = css
+                .find(&format!("{selector} {{"))
+                .unwrap_or_else(|| panic!("no rule for {selector}"));
+            let block = &css[start..start + css[start..].find('}').expect("rule ends")];
+            let tauri::utils::config::Color(r, g, b, a) = fill;
+            assert_eq!(a, 0xFF);
+            assert!(
+                block.contains(&format!("--mac-panel-bg: #{r:02x}{g:02x}{b:02x};")),
+                "{selector}"
+            );
+        }
+    }
+
+    #[test]
+    fn panel_fill_follows_the_theme_and_reads_windows_only_under_automatic() {
+        let with = |theme, theme_tinted| Settings {
+            theme,
+            theme_tinted,
+            ..Settings::default()
+        };
+        let rgba = |tauri::utils::config::Color(r, g, b, a)| (r, g, b, a);
+        let unread = || -> String { panic!("Windows is read only under Automatic") };
+        let light = with(ThemePreference::Light, false);
+        assert_eq!(rgba(panel_fill(&light, unread)), rgba(PANEL_FILL));
+        let dark = with(ThemePreference::Dark, false);
+        assert_eq!(rgba(panel_fill(&dark, unread)), rgba(PANEL_FILL_DARK));
+        let tinted = with(ThemePreference::Dark, true);
+        assert_eq!(rgba(panel_fill(&tinted, unread)), rgba(PANEL_FILL_TINTED));
+        // A tint beside another theme counts as none.
+        let light_tinted = with(ThemePreference::Light, true);
+        assert_eq!(rgba(panel_fill(&light_tinted, unread)), rgba(PANEL_FILL));
+        let auto = with(ThemePreference::Auto, false);
+        assert_eq!(rgba(panel_fill(&auto, || "light".to_string())), rgba(PANEL_FILL));
+        assert_eq!(rgba(panel_fill(&auto, || "dark".to_string())), rgba(PANEL_FILL_DARK));
+        // Automatic never gives the tint.
+        let auto_tinted = with(ThemePreference::Auto, true);
+        assert_eq!(rgba(panel_fill(&auto_tinted, || "dark".to_string())), rgba(PANEL_FILL_DARK));
     }
 
     #[test]

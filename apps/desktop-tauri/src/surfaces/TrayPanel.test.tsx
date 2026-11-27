@@ -34,6 +34,7 @@ const tauriMocks = vi.hoisted(() => ({
   revealTrayPanelWindow: vi.fn(),
   getAppInfo: vi.fn(),
   getSystemAccentColor: vi.fn(),
+  getSystemTheme: vi.fn(),
   getProviderDetail: vi.fn(),
   openProviderDashboard: vi.fn(),
   openProviderStatusPage: vi.fn(),
@@ -298,6 +299,7 @@ describe("TrayPanel provider grid", () => {
       tagline: "",
     });
     tauriMocks.getSystemAccentColor.mockResolvedValue(null);
+    tauriMocks.getSystemTheme.mockResolvedValue("dark");
     tauriMocks.getProviderDetail.mockResolvedValue({
       dashboardUrl: null,
       statusPageUrl: null,
@@ -1419,8 +1421,134 @@ describe("TrayPanel provider grid", () => {
       await within(menu).findByRole("button", { name: "About CodexBar (v0.70.0)" }),
     ).toBeInTheDocument();
     expect(container.querySelector(".menu-surface--tray")).toHaveClass("menu-surface--classic");
-    expect(container.querySelector(".provider-grid")).not.toHaveClass("provider-grid--tabs");
-    expect(container.querySelector(".provider-grid__icon-overview")?.textContent).toBe("⊞");
+    // Classic takes Modern's labelled tabs, by the same provider counts.
+    expect(container.querySelector(".provider-grid")).toHaveClass("provider-grid--tabs");
+    expect(container.querySelector(".provider-grid")).toHaveAttribute("data-tab-layout", "row");
+    expect(container.querySelectorAll(".provider-grid__icon-overview svg rect")).toHaveLength(4);
+  });
+
+  it("gives both looks the same labelled tabs for the same providers", async () => {
+    const four = [
+      provider("codex", "Codex", 10),
+      provider("claude", "Claude", 20),
+      provider("gemini", "Gemini", 30),
+      provider("cursor", "Cursor", 40),
+    ];
+    const ids = four.map((snapshot) => snapshot.providerId);
+    const tabsFor = async (trayPanelStyle: "classic" | "modern") => {
+      const { container, unmount } = renderTrayPanel(four, {
+        trayPanelStyle,
+        enabledProviders: ids,
+        providerOrder: ids,
+      });
+      // Named from the loaded locale bundle, so the labels below are too.
+      await screen.findByRole("button", { name: "All providers" });
+      const grid = container.querySelector(".provider-grid");
+      const shape = {
+        tabs: grid?.classList.contains("provider-grid--tabs"),
+        layout: grid?.getAttribute("data-tab-layout"),
+        labels: [...container.querySelectorAll(".provider-grid__label")].map(
+          (label) => label.textContent,
+        ),
+      };
+      unmount();
+      return shape;
+    };
+    const modern = await tabsFor("modern");
+    expect(modern.tabs).toBe(true);
+    expect(modern.layout).toBe("row");
+    expect(modern.labels[0]).toBe("All");
+    expect([...modern.labels].sort()).toEqual(["All", "Claude", "Codex", "Cursor", "Gemini"]);
+    expect(await tabsFor("classic")).toEqual(modern);
+  });
+
+  describe("themes", () => {
+    const surface = (container: HTMLElement) => container.querySelector(".menu-surface--tray");
+    const panelThemeOf = (container: HTMLElement) => {
+      const element = surface(container);
+      return {
+        container: element?.parentElement?.getAttribute("data-theme"),
+        dark: element?.classList.contains("menu-surface--dark"),
+        tinted: element?.classList.contains("menu-surface--tinted"),
+      };
+    };
+    const LIGHT = { container: "light", dark: false, tinted: false };
+    const DARK = { container: "dark", dark: true, tinted: false };
+    const TINTED = { container: "dark", dark: false, tinted: true };
+
+    for (const trayPanelStyle of ["classic", "modern"] as const) {
+      it(`${trayPanelStyle}: Light, Dark and Tinted give the panel their theme`, async () => {
+        for (const [overrides, expected] of [
+          [{ theme: "light" }, LIGHT],
+          [{ theme: "dark" }, DARK],
+          [{ theme: "dark", themeTinted: false }, DARK],
+          [{ theme: "dark", themeTinted: true }, TINTED],
+          // The tint counts only on Dark.
+          [{ theme: "light", themeTinted: true }, LIGHT],
+        ] as const) {
+          const { container, unmount } = renderTrayPanel([provider("codex", "Codex", 30)], {
+            trayPanelStyle,
+            ...overrides,
+          });
+          await screen.findByRole("button", { name: "All providers" });
+          expect(panelThemeOf(container), JSON.stringify(overrides)).toEqual(expected);
+          expect(surface(container)).toHaveClass(`menu-surface--${trayPanelStyle}`);
+          unmount();
+        }
+        // Explicit themes never ask Windows.
+        expect(tauriMocks.getSystemTheme).not.toHaveBeenCalled();
+      });
+
+      it(`${trayPanelStyle}: Automatic follows the Windows app theme, never tinted`, async () => {
+        for (const [windows, expected] of [
+          ["light", LIGHT],
+          ["dark", DARK],
+        ] as const) {
+          tauriMocks.getSystemTheme.mockResolvedValue(windows);
+          const { container, unmount } = renderTrayPanel([provider("codex", "Codex", 30)], {
+            trayPanelStyle,
+            theme: "auto",
+            themeTinted: true,
+          });
+          await waitFor(() => expect(panelThemeOf(container)).toEqual(expected));
+          unmount();
+        }
+      });
+    }
+
+    it("re-reads Windows when the panel regains focus under Automatic", async () => {
+      tauriMocks.getSystemTheme.mockResolvedValue("dark");
+      const { container } = renderTrayPanel([provider("codex", "Codex", 30)], { theme: "auto" });
+      await waitFor(() => expect(panelThemeOf(container)).toEqual(DARK));
+
+      tauriMocks.getSystemTheme.mockResolvedValue("light");
+      act(() => {
+        window.dispatchEvent(new Event("focus"));
+      });
+      await waitFor(() => expect(panelThemeOf(container)).toEqual(LIGHT));
+    });
+
+    it("follows a change of Appearance while the panel is mounted", async () => {
+      const { container } = renderTrayPanel([provider("codex", "Codex", 30)], { theme: "light" });
+      await screen.findByRole("button", { name: "All providers" });
+      expect(panelThemeOf(container)).toEqual(LIGHT);
+
+      // Saved in the Settings window: the panel only hears settings-changed.
+      tauriMocks.getSettingsSnapshot.mockResolvedValue(
+        settings({ theme: "dark", themeTinted: true }),
+      );
+      await act(async () => emitEvent("settings-changed", null));
+      await waitFor(() => expect(panelThemeOf(container)).toEqual(TINTED));
+
+      tauriMocks.getSettingsSnapshot.mockResolvedValue(settings({ theme: "dark" }));
+      await act(async () => emitEvent("settings-changed", null));
+      await waitFor(() => expect(panelThemeOf(container)).toEqual(DARK));
+
+      tauriMocks.getSystemTheme.mockResolvedValue("light");
+      tauriMocks.getSettingsSnapshot.mockResolvedValue(settings({ theme: "auto" }));
+      await act(async () => emitEvent("settings-changed", null));
+      await waitFor(() => expect(panelThemeOf(container)).toEqual(LIGHT));
+    });
   });
 
   it("sizes the native window from the saved panel width and Panel scale", async () => {

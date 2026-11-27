@@ -532,6 +532,74 @@ fn stacked_tray_update_accepts_mode_and_clears_automatic_provider() {
 }
 
 #[test]
+fn appearance_choices_save_a_theme_every_build_reads_and_the_tint_beside_it() {
+    use codexbar::settings::ThemePreference;
+    // (update as Settings > General sends it, theme saved, tint saved)
+    let table = [
+        ("auto", Some(false), "auto", false),
+        ("light", Some(false), "light", false),
+        ("dark", Some(false), "dark", false),
+        ("dark", Some(true), "dark", true),
+        // A theme sent without the tint clears it.
+        ("light", None, "light", false),
+        ("dark", None, "dark", false),
+        // The tint is kept only on Dark.
+        ("auto", Some(true), "auto", false),
+    ];
+    for (theme, theme_tinted, saved_theme, saved_tint) in table {
+        let mut settings = Settings {
+            theme: ThemePreference::Dark,
+            theme_tinted: true,
+            ..Settings::default()
+        };
+        SettingsUpdate {
+            theme: Some(theme.to_string()),
+            theme_tinted,
+            ..SettingsUpdate::default()
+        }
+        .apply_to(&mut settings)
+        .expect("theme update applies");
+        let written = serde_json::to_value(&settings).expect("serialize settings");
+        let case = format!("{theme} {theme_tinted:?}");
+        assert_eq!(written["theme"], serde_json::json!(saved_theme), "{case}");
+        assert_eq!(written["theme_tinted"], serde_json::json!(saved_tint), "{case}");
+        assert_eq!(settings.theme_is_tinted(), saved_tint, "{case}");
+    }
+}
+
+#[test]
+fn a_theme_word_older_builds_cannot_read_is_never_saved() {
+    use codexbar::settings::ThemePreference;
+    let mut settings = Settings {
+        theme: ThemePreference::Light,
+        ..Settings::default()
+    };
+    SettingsUpdate {
+        theme: Some("tinted".to_string()),
+        ..SettingsUpdate::default()
+    }
+    .apply_to(&mut settings)
+    .expect("an unknown theme is ignored, as before");
+    let written = serde_json::to_value(&settings).expect("serialize settings");
+    assert_eq!(written["theme"], serde_json::json!("light"));
+    assert_eq!(written["theme_tinted"], serde_json::json!(false));
+
+    // An update that does not touch the theme leaves the tint alone.
+    let mut tinted = Settings {
+        theme: ThemePreference::Dark,
+        theme_tinted: true,
+        ..Settings::default()
+    };
+    SettingsUpdate {
+        show_as_used: Some(true),
+        ..SettingsUpdate::default()
+    }
+    .apply_to(&mut tinted)
+    .expect("unrelated update applies");
+    assert!(tinted.theme_is_tinted());
+}
+
+#[test]
 fn choosing_system_language_follows_the_system() {
     let mut settings = Settings {
         ui_language: Language::Spanish,

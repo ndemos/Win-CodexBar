@@ -791,6 +791,7 @@ ThemeHelper = 시스템 테마 설정을 자동으로 따릅니다. 라이트 �
 ThemeAutoOption = 자동 (시스템)
 ThemeLightOption = 라이트
 ThemeDarkOption = 다크
+ThemeTintedOption = Tinted
 SettingsStatusSaving = 저장 중…
 ApiKeysTabHint = 토큰 기반 인증을 사용하는 제공업체의 API 키를 구성합니다. 키는 로컬에 저장되며 절대 전송되지 않습니다.
 FetchingProviderData = 제공업체 데이터 가져오는 중…

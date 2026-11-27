@@ -879,6 +879,28 @@ fn allowed_and_excluded_keys_classify_every_settings_field() {
 }
 
 #[test]
+fn tinted_exports_as_dark_and_the_tint_field_is_not_portable() {
+    assert!(EXCLUDED_KEYS.contains(&"theme_tinted"));
+    let tinted = Settings {
+        theme: ThemePreference::Dark,
+        theme_tinted: true,
+        ..Settings::default()
+    };
+    let text = PreferencesDocument::from_settings(&tinted)
+        .expect("export")
+        .to_json();
+    assert!(!text.contains("theme_tinted"));
+    let exported: Value = serde_json::from_str(&text).expect("exported JSON");
+    assert_eq!(exported["preferences"]["theme"], json!("dark"));
+    assert_eq!(
+        parse(json!({ "theme_tinted": true })),
+        Err(PreferencesError::InvalidPreference(
+            "theme_tinted".to_string()
+        ))
+    );
+}
+
+#[test]
 fn export_never_contains_secrets_or_machine_state() {
     let text = PreferencesDocument::from_settings(&secret_settings())
         .expect("export")

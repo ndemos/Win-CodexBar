@@ -79,6 +79,7 @@ pub struct SettingsUpdate {
     pub ui_language: Option<String>,
     pub ui_language_follows_system: Option<bool>,
     pub theme: Option<String>,
+    pub theme_tinted: Option<bool>,
     pub window_scale_percent: Option<u16>,
     pub tray_scale_percent: Option<u16>,
     pub tray_panel_style: Option<String>,
@@ -364,10 +365,24 @@ impl SettingsUpdate {
             settings.ui_language
         };
         self.apply_language_with(settings, system);
-        if let Some(v) = self.theme.as_deref().and_then(parse_theme) {
+        self.apply_theme(settings);
+        Ok(self)
+    }
+
+    /// Appearance's four choices are saved as a pair: `theme` keeps `auto`,
+    /// `light` or `dark`, the words every build reads, and `theme_tinted`
+    /// marks Dark as Tinted. A theme sent without the tint clears it, and the
+    /// tint is kept only on Dark. An update that names neither is left alone.
+    fn apply_theme(&self, settings: &mut Settings) {
+        let theme = self.theme.as_deref().and_then(parse_theme);
+        if theme.is_none() && self.theme_tinted.is_none() {
+            return;
+        }
+        if let Some(v) = theme {
             settings.theme = v;
         }
-        Ok(self)
+        settings.theme_tinted = self.theme_tinted.unwrap_or(false)
+            && settings.theme == codexbar::settings::ThemePreference::Dark;
     }
 
     fn apply_display_settings(self, settings: &mut Settings) -> Self {

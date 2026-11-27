@@ -1232,6 +1232,7 @@ locale_keys! {
     ThemeAutoOption,
     ThemeLightOption,
     ThemeDarkOption,
+    ThemeTintedOption,
 
     // Tauri desktop shell — settings status / common
     SettingsStatusSaving,

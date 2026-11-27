@@ -774,6 +774,7 @@ ThemeHelper = Otomatik, sisteminizin renk düzenini izler. Açık ve Koyu bunu g
 ThemeAutoOption = Otomatik (sistem)
 ThemeLightOption = Açık
 ThemeDarkOption = Koyu
+ThemeTintedOption = Tinted
 SettingsStatusSaving = Kaydediliyor…
 ApiKeysTabHint = Token tabanlı kimlik doğrulama kullanan sağlayıcılar için API anahtarlarını yapılandırın. Anahtarlar yerel olarak saklanır ve asla iletilmez.
 FetchingProviderData = Sağlayıcı verileri alınıyor…

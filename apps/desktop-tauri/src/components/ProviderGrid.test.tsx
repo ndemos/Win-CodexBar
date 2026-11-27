@@ -10,13 +10,12 @@ const providers = [
   providerPlaceholder("claude", "Claude"),
 ];
 
-function grid(selectedProviderId: string | null, variant?: "classic" | "modern") {
+function grid(selectedProviderId: string | null) {
   return (
     <ProviderGrid
       providers={providers}
       selectedProviderId={selectedProviderId}
       showAsUsed={false}
-      variant={variant}
       onSelect={() => {}}
     />
   );
@@ -82,11 +81,12 @@ describe("ProviderGrid", () => {
     expect(element()).not.toHaveClass("provider-grid--tabs");
   });
 
-  it("classic keeps the compact icon grid and the glyph for All", () => {
-    const { container } = render(grid(null, "classic"));
-    const element = container.querySelector(".provider-grid");
-    expect(element).not.toHaveClass("provider-grid--tabs");
-    expect(element).not.toHaveAttribute("data-tab-layout");
-    expect(container.querySelector(".provider-grid__icon-overview")?.textContent).toBe("⊞");
+  // Both panel looks draw these tabs; the grid no longer takes the look.
+  it("draws the All tab's four-square icon, hidden from assistive tech", () => {
+    const { container } = render(grid(null));
+    const icon = container.querySelector(".provider-grid__icon-overview");
+    expect(icon).toHaveAttribute("aria-hidden", "true");
+    expect(icon?.querySelectorAll("svg rect")).toHaveLength(4);
+    expect(icon?.textContent).not.toBe("⊞");
   });
 });

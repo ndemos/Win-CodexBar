@@ -1,7 +1,14 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getSystemTheme } from "../lib/tauri";
-import { resolveTheme, useTheme } from "./useTheme";
+import {
+  resolveTheme,
+  themeChoiceOf,
+  themeUpdateFor,
+  useTheme,
+  watchWindowsTheme,
+  type ThemeChoice,
+} from "./useTheme";
 
 vi.mock("../lib/tauri", () => ({ getSystemTheme: vi.fn() }));
 
@@ -63,6 +70,58 @@ describe("resolveTheme", () => {
     expect(resolveTheme("auto", false)).toBe("dark");
     expect(resolveTheme("light", false)).toBe("light");
     expect(resolveTheme("dark", true)).toBe("dark");
+  });
+
+  it("gives the Settings window dark on Tinted, which is stored as dark", () => {
+    const stored = themeUpdateFor("tinted");
+    expect(resolveTheme(stored.theme, true)).toBe("dark");
+    expect(resolveTheme(stored.theme, false)).toBe("dark");
+  });
+});
+
+describe("Appearance's four choices", () => {
+  const pairs: [ThemeChoice, { theme: "auto" | "light" | "dark"; themeTinted: boolean }][] = [
+    ["auto", { theme: "auto", themeTinted: false }],
+    ["light", { theme: "light", themeTinted: false }],
+    ["dark", { theme: "dark", themeTinted: false }],
+    ["tinted", { theme: "dark", themeTinted: true }],
+  ];
+
+  it("maps each choice to the stored pair and back", () => {
+    for (const [choice, pair] of pairs) {
+      expect(themeUpdateFor(choice)).toEqual(pair);
+      expect(themeChoiceOf(pair)).toBe(choice);
+    }
+  });
+
+  it("never stores a theme word older builds cannot read", () => {
+    for (const [choice] of pairs) {
+      expect(["auto", "light", "dark"]).toContain(themeUpdateFor(choice).theme);
+    }
+  });
+
+  it("reads a snapshot without the field, or a tint beside another theme, as untinted", () => {
+    expect(themeChoiceOf({ theme: "dark" })).toBe("dark");
+    expect(themeChoiceOf({ theme: "light", themeTinted: true })).toBe("light");
+    expect(themeChoiceOf({ theme: "auto", themeTinted: true })).toBe("auto");
+  });
+});
+
+describe("watchWindowsTheme", () => {
+  it("reports the Windows app theme now and again on focus, until stopped", async () => {
+    mockedGetSystemTheme.mockResolvedValueOnce("dark").mockResolvedValueOnce("light");
+    const seen: string[] = [];
+    const stop = watchWindowsTheme((theme) => seen.push(theme));
+    await waitFor(() => expect(seen).toEqual(["dark"]));
+
+    window.dispatchEvent(new Event("focus"));
+    await waitFor(() => expect(seen).toEqual(["dark", "light"]));
+
+    stop();
+    mockedGetSystemTheme.mockResolvedValue("dark");
+    window.dispatchEvent(new Event("focus"));
+    await Promise.resolve();
+    expect(mockedGetSystemTheme).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -215,4 +215,10 @@ describe("proof URL params", () => {
       systemTheme: "light",
     });
   });
+
+  it("accepts the fourth Appearance choice, Tinted", () => {
+    expect(parseProofParams("?window=flyout&fixture=classic-look&theme=tinted").theme).toBe(
+      "tinted",
+    );
+  });
 });

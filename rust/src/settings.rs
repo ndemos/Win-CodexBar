@@ -406,6 +406,13 @@ pub struct Settings {
     #[serde(default)]
     pub theme: ThemePreference,
 
+    /// Appearance "Tinted": the tray panel's tinted dark. Stored beside
+    /// `theme`, which holds `dark` for it, so a build that does not know this
+    /// field reads plain Dark. It counts only on Dark
+    /// ([`Settings::theme_is_tinted`]).
+    #[serde(default)]
+    pub theme_tinted: bool,
+
     /// Main PopOut window display scale, in the inclusive range 100..=250.
     /// 100 % is normal size; higher values enlarge the window content.
     #[serde(default = "default_window_scale_percent")]
@@ -902,6 +909,7 @@ impl Default for Settings {
             ui_language: Language::default(), // English until the system language resolves
             ui_language_follows_system: true,
             theme: ThemePreference::default(), // Auto (follows prefers-color-scheme)
+            theme_tinted: false,
             window_scale_percent: default_window_scale_percent(),
             tray_scale_percent: default_tray_scale_percent(),
             tray_panel_style: default_tray_panel_style(),
@@ -958,6 +966,12 @@ pub fn normalize_overview_layout(value: &str) -> String {
 }
 
 impl Settings {
+    /// Appearance is "Tinted": Dark with the tint. A tint stored beside any
+    /// other theme counts as none.
+    pub fn theme_is_tinted(&self) -> bool {
+        self.theme == ThemePreference::Dark && self.theme_tinted
+    }
+
     /// Check if a provider is enabled
     /// How close the estimated run-out must be before a pace warning shows,
     /// in seconds; `None` warns as soon as the pace predicts running out.
